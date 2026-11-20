@@ -1,4 +1,4 @@
-// Shows RTCPeerConnection.connectionState as a coloured status pill.
+// Shows one RTCPeerConnection's connectionState as a coloured status pill.
 const STATES = {
   new: { label: "Connecting…", tone: "connecting" },
   connecting: { label: "Connecting…", tone: "connecting" },
@@ -8,10 +8,8 @@ const STATES = {
   closed: { label: "Disconnected", tone: "disconnected" },
 };
 
-const WAITING = { label: "Waiting for someone to join", tone: "idle" };
-
-export default function ConnectionStatus({ state }) {
-  const { label, tone } = state ? STATES[state] : WAITING;
+export default function ConnectionStatus({ state = "new" }) {
+  const { label, tone } = STATES[state];
   return (
     <div className={`status status-${tone}`} role="status">
       <span className="status-dot" />

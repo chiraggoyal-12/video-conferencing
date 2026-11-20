@@ -1,22 +1,29 @@
-import { MicIcon, MicOffIcon, VideoIcon, VideoOffIcon } from "./Icons.jsx";
+import { MicIcon, MicOffIcon, PhoneOffIcon, VideoIcon, VideoOffIcon } from "./Icons.jsx";
 
-function ControlButton({ label, isOff = false, onClick, children }) {
+function ControlButton({ label, className = "", onClick, children }) {
   return (
-    <button className={`control-btn ${isOff ? "is-off" : ""}`} onClick={onClick} aria-label={label} title={label}>
+    <button className={`control-btn ${className}`} onClick={onClick} aria-label={label} title={label}>
       <span className="control-icon">{children}</span>
       <span className="control-label">{label}</span>
     </button>
   );
 }
 
-export default function Controls({ isMicOn, isCameraOn, onToggleMic, onToggleCamera }) {
+export default function Controls({ isMicOn, isCameraOn, onToggleMic, onToggleCamera, onLeave }) {
   return (
     <footer className="controls">
-      <ControlButton label={isMicOn ? "Mute" : "Unmute"} isOff={!isMicOn} onClick={onToggleMic}>
+      <ControlButton label={isMicOn ? "Mute" : "Unmute"} className={isMicOn ? "" : "is-off"} onClick={onToggleMic}>
         {isMicOn ? <MicIcon /> : <MicOffIcon />}
       </ControlButton>
-      <ControlButton label={isCameraOn ? "Stop video" : "Start video"} isOff={!isCameraOn} onClick={onToggleCamera}>
+      <ControlButton
+        label={isCameraOn ? "Stop video" : "Start video"}
+        className={isCameraOn ? "" : "is-off"}
+        onClick={onToggleCamera}
+      >
         {isCameraOn ? <VideoIcon /> : <VideoOffIcon />}
+      </ControlButton>
+      <ControlButton label="Leave call" className="leave" onClick={onLeave}>
+        <PhoneOffIcon />
       </ControlButton>
     </footer>
   );

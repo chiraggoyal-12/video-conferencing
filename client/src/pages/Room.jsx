@@ -1,10 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Call from "../components/Call.jsx";
 
 export default function Room() {
   const { roomId } = useParams();
   const [hasJoined, setHasJoined] = useState(false);
+
+  // Chrome starts its WebRTC engine the first time a page creates an
+  // RTCPeerConnection, and that can freeze the page for a few seconds (2.6 s
+  // measured on my laptop). Creating and closing one here, while the user is
+  // reading the join screen, means nobody in the call has to wait for it.
+  useEffect(() => {
+    new RTCPeerConnection().close();
+  }, []);
 
   // Browsers won't autoplay video that has sound until the user has clicked
   // something on the page. This one "Join call" click makes sure the other

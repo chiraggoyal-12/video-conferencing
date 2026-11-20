@@ -1,10 +1,10 @@
 // Signaling server for the video call app.
 //
-// WebRTC sends audio and video directly between browsers, but two browsers
-// can't find each other on their own. This server introduces them: it tells a
-// peer when someone else joins its room, and passes connection metadata
-// (offers, answers, ICE candidates) between them. No audio or video ever
-// passes through this server.
+// WebRTC sends audio and video directly between browsers, but browsers can't
+// find each other on their own. This server introduces them: it keeps track of
+// who is in each room, tells everyone when someone joins or leaves, and passes
+// connection metadata (offers, answers, ICE candidates) between them. No audio
+// or video ever passes through this server.
 
 import express from "express";
 import { createServer } from "node:http";
@@ -12,8 +12,16 @@ import { Server } from "socket.io";
 
 const PORT = process.env.PORT || 3001;
 
-// Phase 1: one-to-one calls only.
-const MAX_PARTICIPANTS_PER_ROOM = 2;
+// Every participant connects directly to every other one (a "mesh"), so each
+// person uploads one copy of their video per participant. Four keeps that
+// manageable on a normal laptop and home connection.
+const MAX_PARTICIPANTS_PER_ROOM = 4;
+
+// Room state. This is the single source of truth for who is in which room and
+// whether their mic and camera are on:
+//   roomId -> Map(socketId -> { audio: boolean, video: boolean })
+// Clients keep their own copy in sync through the events below.
+const rooms = new Map();
 
 const app = express();
 app.get("/", (req, res) => {
@@ -30,22 +38,50 @@ const io = new Server(httpServer, { cors: { origin: "*" } });
 
 io.on("connection", (socket) => {
   // ---------------------------------------------------------------------------
-  // Peer discovery: joining a room
+  // Room management: join
   // ---------------------------------------------------------------------------
-  socket.on("join-room", (roomId) => {
-    // Socket.IO already keeps track of which sockets are in which room.
-    const room = io.sockets.adapter.rooms.get(roomId); // a Set of socket ids, or undefined
-    if (room && room.size >= MAX_PARTICIPANTS_PER_ROOM) {
+  socket.on("join-room", ({ roomId, audio, video }) => {
+    const room = rooms.get(roomId) ?? new Map();
+    if (room.size >= MAX_PARTICIPANTS_PER_ROOM) {
       socket.emit("room-full");
       return;
     }
 
-    socket.join(roomId);
-    console.log(`[join] ${socket.id} joined room "${roomId}"`);
+    // 1. Send the newcomer a snapshot of the room: who is already here and
+    //    whether they're muted or have their camera off.
+    const participants = [...room].map(([peerId, media]) => ({ peerId, ...media }));
+    socket.emit("room-state", { participants });
 
-    // Tell the peer already in the room that someone new arrived. That peer
-    // starts the WebRTC handshake by sending the newcomer an offer.
-    socket.to(roomId).emit("user-joined", { peerId: socket.id });
+    // 2. Add the newcomer to the room.
+    room.set(socket.id, { audio, video });
+    rooms.set(roomId, room);
+    socket.join(roomId);
+    socket.data.roomId = roomId;
+    console.log(`[join]  ${socket.id} joined "${roomId}" (${room.size}/${MAX_PARTICIPANTS_PER_ROOM})`);
+
+    // 3. Tell everyone else. Each of them will now send the newcomer an offer.
+    socket.to(roomId).emit("user-joined", { peerId: socket.id, audio, video });
+  });
+
+  // ---------------------------------------------------------------------------
+  // Room management: leave
+  // ---------------------------------------------------------------------------
+  // Clean leave: the user clicked "Leave call".
+  socket.on("leave-room", () => leaveRoom(socket, "left"));
+
+  // Ungraceful leave: the tab was closed, the browser crashed, or the network
+  // dropped. Socket.IO notices the connection is gone and fires "disconnect".
+  // After a clean leave this does nothing, because the socket is no longer in a room.
+  socket.on("disconnect", (reason) => leaveRoom(socket, `disconnected: ${reason}`));
+
+  // ---------------------------------------------------------------------------
+  // State sync: mic / camera on or off
+  // ---------------------------------------------------------------------------
+  socket.on("media-state", ({ audio, video }) => {
+    const roomId = socket.data.roomId;
+    if (!roomId) return;
+    rooms.get(roomId).set(socket.id, { audio, video });
+    socket.to(roomId).emit("media-state", { peerId: socket.id, audio, video });
   });
 
   // ---------------------------------------------------------------------------
@@ -66,6 +102,22 @@ io.on("connection", (socket) => {
     io.to(to).emit("ice-candidate", { from: socket.id, candidate });
   });
 });
+
+// Removes a socket from its room and tells the others, so they can close their
+// connection to it and remove its video tile.
+function leaveRoom(socket, reason) {
+  const roomId = socket.data.roomId;
+  if (!roomId) return; // never joined, or already left
+
+  socket.data.roomId = null;
+  const room = rooms.get(roomId);
+  room.delete(socket.id);
+  if (room.size === 0) rooms.delete(roomId);
+  socket.leave(roomId);
+
+  console.log(`[leave] ${socket.id} left "${roomId}" (${reason})`);
+  io.to(roomId).emit("user-left", { peerId: socket.id });
+}
 
 httpServer.listen(PORT, () => {
   console.log(`Signaling server listening on http://localhost:${PORT}`);

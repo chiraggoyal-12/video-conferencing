@@ -264,10 +264,31 @@ input:focus {
   gap: 12px;
 }
 
+/* 2 people side by side; 3 or 4 people in a 2x2 grid. */
+.video-grid[data-count="3"],
+.video-grid[data-count="4"] {
+  --rows: 2;
+}
+
+/* With 3 people, centre the third tile on the bottom row. */
+.video-grid[data-count="3"] .tile:last-child {
+  grid-column: span 2;
+  justify-self: center;
+  width: calc(50% - 6px);
+}
+
+/* Phones: one column, scroll if needed. */
 @media (max-width: 700px) {
   .video-grid {
     --cols: 1;
-    --rows: 2;
+    width: calc(100% - 32px);
+    overflow-y: auto;
+    align-content: start;
+  }
+
+  .video-grid[data-count="3"] .tile:last-child {
+    grid-column: auto;
+    width: auto;
   }
 }
 
@@ -339,15 +360,46 @@ input:focus {
   position: absolute;
   left: 12px;
   bottom: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(6px);
   font-size: 13px;
   font-weight: 500;
+}
+
+.tile-badges {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 6px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(229, 72, 77, 0.92);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tile-status {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.tile-status .status {
+  padding: 4px 10px;
+  border-color: transparent;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
 }
 
 /* ---------- Bottom controls ---------- */
@@ -397,6 +449,18 @@ input:focus {
 }
 
 .control-btn.is-off:hover .control-icon {
+  background: var(--danger-hover);
+}
+
+.control-btn.leave .control-icon {
+  width: 68px;
+  border-color: transparent;
+  border-radius: 26px;
+  background: var(--danger);
+  color: #fff;
+}
+
+.control-btn.leave:hover .control-icon {
   background: var(--danger-hover);
 }
 

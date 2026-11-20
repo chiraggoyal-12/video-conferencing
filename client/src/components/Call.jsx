@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useWebRTC } from "../hooks/useWebRTC.js";
-import ConnectionStatus from "./ConnectionStatus.jsx";
 import Controls from "./Controls.jsx";
-import { CheckIcon, CopyIcon } from "./Icons.jsx";
+import { CheckIcon, CopyIcon, UsersIcon } from "./Icons.jsx";
 import VideoTile from "./VideoTile.jsx";
 
 export default function Call({ roomId }) {
-  const { localStream, remoteStream, connectionState, error, isMicOn, isCameraOn, toggleMic, toggleCamera } =
-    useWebRTC(roomId);
+  const navigate = useNavigate();
+  const { localStream, peers, error, isMicOn, isCameraOn, toggleMic, toggleCamera } = useWebRTC(roomId);
 
   if (error) {
     return (
@@ -24,6 +23,10 @@ export default function Call({ roomId }) {
     );
   }
 
+  const participantCount = peers.size + 1;
+  // While we're alone, a "waiting" tile takes the second slot.
+  const tileCount = Math.max(participantCount, 2);
+
   return (
     <div className="call">
       <header className="call-header">
@@ -32,19 +35,46 @@ export default function Call({ roomId }) {
           <span className="room-code">{roomId}</span>
           <CopyLinkButton />
         </div>
-        <ConnectionStatus state={connectionState} />
+        <div className="status">
+          <UsersIcon size={15} />
+          {participantCount === 1 ? "Only you so far" : `${participantCount} in this call`}
+        </div>
       </header>
 
-      <main className="video-grid">
-        <VideoTile stream={localStream} label="You" isLocal isCameraOff={!isCameraOn} isMicOff={!isMicOn} />
-        <VideoTile
-          stream={remoteStream}
-          label="Guest"
-          placeholder={connectionState ? "Connecting…" : "Waiting for someone to join. Share the room link!"}
-        />
+      <main className="video-grid" data-count={tileCount}>
+        <VideoTile stream={localStream} label="You" isLocal isMicOn={isMicOn} isCameraOn={isCameraOn} />
+
+        {/* One tile per participant in `peers`. Tiles appear and disappear as people join and leave. */}
+        {[...peers].map(([peerId, peer]) => (
+          <VideoTile
+            key={peerId}
+            stream={peer.stream}
+            label={`Guest ${peerId.slice(0, 4)}`}
+            isMicOn={peer.audio !== false}
+            isCameraOn={peer.video !== false}
+            connectionState={peer.connectionState}
+          />
+        ))}
+
+        {peers.size === 0 && (
+          <div className="tile">
+            <div className="tile-placeholder">
+              <div className="spinner" />
+              <p>Waiting for others to join. Share the room link!</p>
+            </div>
+          </div>
+        )}
       </main>
 
-      <Controls isMicOn={isMicOn} isCameraOn={isCameraOn} onToggleMic={toggleMic} onToggleCamera={toggleCamera} />
+      {/* Leaving navigates away, which unmounts this component. useWebRTC's
+          cleanup then tells the server and closes every connection. */}
+      <Controls
+        isMicOn={isMicOn}
+        isCameraOn={isCameraOn}
+        onToggleMic={toggleMic}
+        onToggleCamera={toggleCamera}
+        onLeave={() => navigate("/")}
+      />
     </div>
   );
 }
