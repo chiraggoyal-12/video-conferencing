@@ -1,0 +1,15 @@
+{
+  "name": "video-conferencing-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Socket.IO signaling server for a WebRTC video call app",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0",
+    "socket.io": "^4.8.4"
+  }
+}
